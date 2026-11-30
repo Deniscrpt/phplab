@@ -27,7 +27,7 @@ class PostDatabaseTest extends TestCase
         ]);
         $post->tags()->attach($tag->id);
 
-        $response = $this->getJson('/posts');
+        $response = $this->getJson('/api/v1/posts');
 
         $response->assertStatus(200)
             ->assertJsonFragment(['title' => 'Вступ до Eloquent'])
@@ -49,7 +49,7 @@ class PostDatabaseTest extends TestCase
         ];
 
         $response = $this->withHeaders(['X-Author-Role' => 'author'])
-            ->postJson('/posts', $payload);
+            ->postJson('/api/v1/posts', $payload);
 
         $response->assertStatus(201)
             ->assertJsonPath('data.status', 'published');
@@ -76,7 +76,7 @@ class PostDatabaseTest extends TestCase
         $category = Category::factory()->create();
 
         $this->withHeaders(['X-Author-Role' => 'admin'])
-            ->postJson('/posts', [
+            ->postJson('/api/v1/posts', [
                 'title' => 'Чернетка допису',
                 'body' => 'Текст чернетки достатньої довжини.',
                 'category_id' => $category->id,
@@ -88,7 +88,7 @@ class PostDatabaseTest extends TestCase
     public function test_store_rejects_unknown_category_and_tag(): void
     {
         $this->withHeaders(['X-Author-Role' => 'author'])
-            ->postJson('/posts', [
+            ->postJson('/api/v1/posts', [
                 'title' => 'Допис без рубрики',
                 'body' => 'Текст допису достатньої довжини.',
                 'category_id' => 999,
@@ -107,8 +107,8 @@ class PostDatabaseTest extends TestCase
             'category_id' => $category->id,
         ];
 
-        $first = $this->withHeaders(['X-Author-Role' => 'author'])->postJson('/posts', $payload);
-        $second = $this->withHeaders(['X-Author-Role' => 'author'])->postJson('/posts', $payload);
+        $first = $this->withHeaders(['X-Author-Role' => 'author'])->postJson('/api/v1/posts', $payload);
+        $second = $this->withHeaders(['X-Author-Role' => 'author'])->postJson('/api/v1/posts', $payload);
 
         $first->assertStatus(201);
         $second->assertStatus(201);
@@ -122,7 +122,7 @@ class PostDatabaseTest extends TestCase
         $post->tags()->attach([$tagA->id, $tagB->id]);
 
         $this->withHeaders(['X-Author-Role' => 'author'])
-            ->putJson("/posts/{$post->id}", ['tags' => [$tagB->id, $tagC->id]])
+            ->putJson("/api/v1/posts/{$post->id}", ['tags' => [$tagB->id, $tagC->id]])
             ->assertStatus(200);
 
         $this->assertDatabaseMissing('post_tag', ['post_id' => $post->id, 'tag_id' => $tagA->id]);
@@ -137,7 +137,7 @@ class PostDatabaseTest extends TestCase
         $post->tags()->attach($tag->id);
 
         $this->withHeaders(['X-Author-Role' => 'admin'])
-            ->deleteJson("/posts/{$post->id}")
+            ->deleteJson("/api/v1/posts/{$post->id}")
             ->assertStatus(200);
 
         $this->assertDatabaseMissing('posts', ['id' => $post->id]);
@@ -175,7 +175,7 @@ class PostDatabaseTest extends TestCase
 
         DB::enableQueryLog();
 
-        $this->getJson('/posts')->assertStatus(200);
+        $this->getJson('/api/v1/posts')->assertStatus(200);
 
         // count + posts + categories + tags = 4 запити, незалежно від кількості дописів
         $this->assertLessThanOrEqual(4, count(DB::getQueryLog()));

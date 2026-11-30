@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Web;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\StorePostRequest;
+use App\Models\Post;
+use App\Services\PostService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+
+/**
+ * Веб-інтерфейс блогу (Blade). Використовує той самий PostService,
+ * що й Api\V1\PostController, тому бізнес-логіка не дублюється.
+ * Параметр {post} розвʼязується через Implicit Route Model Binding.
+ */
+class PostController extends Controller
+{
+    public function __construct(private readonly PostService $posts) {}
+
+    public function index(): View
+    {
+        return view('posts.index', [
+            'posts' => $this->posts->paginatePublished(null, null, 9),
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('posts.create', [
+            'categories' => $this->posts->categories(),
+            'tags' => $this->posts->tags(),
+        ]);
+    }
+
+    public function store(StorePostRequest $request): RedirectResponse
+    {
+        $post = $this->posts->create($request->validated());
+
+        return redirect()
+            ->route('blog.show', $post)
+            ->with('status', 'Допис створено.');
+    }
+
+    public function show(Post $post): View
+    {
+        return view('posts.show', [
+            'post' => $post->load(['category:id,name', 'tags:id,name']),
+        ]);
+    }
+
+    public function destroy(Post $post): RedirectResponse
+    {
+        $this->posts->delete($post);
+
+        return redirect()
+            ->route('blog.index')
+            ->with('status', 'Допис видалено.');
+    }
+}

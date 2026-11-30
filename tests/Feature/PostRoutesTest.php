@@ -25,7 +25,7 @@ class PostRoutesTest extends TestCase
         Post::factory()->published()->count(3)->create();
         Post::factory()->draft()->create();
 
-        $this->getJson('/posts')
+        $this->getJson('/api/v1/posts')
             ->assertStatus(200)
             ->assertJson(['status' => 'success', 'count' => 3]);
     }
@@ -37,7 +37,7 @@ class PostRoutesTest extends TestCase
         Post::factory()->published()->count(2)->create(['category_id' => $first->id]);
         Post::factory()->published()->create(['category_id' => $second->id]);
 
-        $this->getJson('/posts?category_id='.$first->id)
+        $this->getJson('/api/v1/posts?category_id='.$first->id)
             ->assertStatus(200)
             ->assertJson(['count' => 2]);
     }
@@ -46,7 +46,7 @@ class PostRoutesTest extends TestCase
     {
         $post = Post::factory()->published()->create(['title' => 'Існуючий допис']);
 
-        $this->getJson('/posts/'.$post->id)
+        $this->getJson('/api/v1/posts/'.$post->id)
             ->assertStatus(200)
             ->assertJsonPath('data.title', 'Існуючий допис')
             ->assertJsonPath('data.category.id', $post->category_id);
@@ -54,14 +54,14 @@ class PostRoutesTest extends TestCase
 
     public function test_show_returns_404_for_missing_post(): void
     {
-        $this->getJson('/posts/999')
+        $this->getJson('/api/v1/posts/999')
             ->assertStatus(404)
             ->assertJson(['status' => 'error']);
     }
 
     public function test_non_numeric_id_is_not_routed(): void
     {
-        $this->getJson('/posts/abc')->assertStatus(404);
+        $this->getJson('/api/v1/posts/abc')->assertStatus(404);
     }
 
     public function test_stats_endpoint_is_not_swallowed_by_id_route(): void
@@ -69,7 +69,7 @@ class PostRoutesTest extends TestCase
         Post::factory()->published()->create(['views_count' => 100]);
         Post::factory()->draft()->create();
 
-        $this->getJson('/posts/stats')
+        $this->getJson('/api/v1/posts/stats')
             ->assertStatus(200)
             ->assertJsonPath('data.total_posts', 2)
             ->assertJsonPath('data.published', 1)
@@ -81,15 +81,15 @@ class PostRoutesTest extends TestCase
     {
         $category = Category::factory()->has(Post::factory()->published()->count(2))->create();
 
-        $this->getJson('/categories')
+        $this->getJson('/api/v1/categories')
             ->assertStatus(200)
             ->assertJsonPath('data.0.posts_count', 2);
 
-        $this->getJson('/categories/'.$category->id)
+        $this->getJson('/api/v1/categories/'.$category->id)
             ->assertStatus(200)
             ->assertJsonCount(2, 'data.posts');
 
-        $this->getJson('/tags')->assertStatus(200);
-        $this->getJson('/tags/999')->assertStatus(404);
+        $this->getJson('/api/v1/tags')->assertStatus(200);
+        $this->getJson('/api/v1/tags/999')->assertStatus(404);
     }
 }
