@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StorePostRequest;
+use App\Http\Requests\UpdatePostRequest;
 use App\Models\Post;
 use App\Services\PostService;
 use Illuminate\Contracts\View\View;
@@ -49,6 +50,29 @@ class PostController extends Controller
         return view('posts.show', [
             'post' => $post->load(['category:id,name', 'tags:id,name']),
         ]);
+    }
+
+    public function edit(Post $post): View
+    {
+        return view('posts.edit', [
+            // Прив'язані теги потрібні для відмітки чекбоксів (lazy loading заборонено)
+            'post' => $post->load('tags:id,name'),
+            'categories' => $this->posts->categories(),
+            'tags' => $this->posts->tags(),
+        ]);
+    }
+
+    public function update(UpdatePostRequest $request, Post $post): RedirectResponse
+    {
+        $data = $request->validated();
+        // Якщо жоден чекбокс не відмічено, поле tags не надсилається — це означає «без тегів»
+        $data['tags'] ??= [];
+
+        $this->posts->update($post, $data);
+
+        return redirect()
+            ->route('blog.show', $post)
+            ->with('status', 'Допис оновлено.');
     }
 
     public function destroy(Post $post): RedirectResponse
