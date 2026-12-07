@@ -14,6 +14,7 @@ class Post extends Model
     use HasFactory;
 
     protected $fillable = [
+        'user_id',
         'category_id',
         'title',
         'slug',
@@ -32,6 +33,14 @@ class Post extends Model
             'views_count' => 'integer',
             'published_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Зв'язок M:1 — власник (автор) допису.
+     */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     /**

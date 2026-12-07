@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\PostController;
 use App\Http\Controllers\Api\V1\PostStatsController;
@@ -13,15 +14,27 @@ Route::prefix('v1')
     ->name('api.v1.')
     ->middleware('throttle:60,1')
     ->group(function (): void {
+        // Автентифікація (Sanctum): публічні маршрути
+        Route::post('register', [AuthController::class, 'register'])->name('register');
+        Route::post('login', [AuthController::class, 'login'])->name('login');
+
         // Службовий маршрут оголошено ДО apiResource, щоб /posts/stats
         // не перехоплювався маршрутом /posts/{id}
         Route::get('posts/stats', [PostStatsController::class, 'summary'])->name('posts.stats');
 
-        // apiResource: index, store, show, update, destroy (без create/edit).
-        // post.access — middleware ролі Author/Admin; перевіряє лише небезпечні методи.
+        // Читання дописів — публічне
         Route::apiResource('posts', PostController::class)
-            ->parameters(['posts' => 'id'])
-            ->middleware('post.access');
+            ->only(['index', 'show'])
+            ->parameters(['posts' => 'id']);
+
+        // Зміна даних — лише з Bearer-токеном Sanctum; права власника перевіряє PostPolicy
+        Route::middleware('auth:sanctum')->group(function (): void {
+            Route::post('logout', [AuthController::class, 'logout'])->name('logout');
+
+            Route::apiResource('posts', PostController::class)
+                ->only(['store', 'update', 'destroy'])
+                ->parameters(['posts' => 'id']);
+        });
 
         // Довідники — лише читання
         Route::apiResource('categories', CategoryController::class)

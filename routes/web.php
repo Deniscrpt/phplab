@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\SystemController;
 use App\Http\Controllers\Web\PostController;
+use App\Http\Controllers\WebAuthController;
 use Illuminate\Support\Facades\Route;
 
 // Головна сторінка (Blade)
@@ -13,7 +14,27 @@ Route::view('/', 'home')->name('home');
 Route::get('/health', [SystemController::class, 'health'])->name('health');
 Route::get('/about', [SystemController::class, 'about'])->name('about');
 
-// Веб-інтерфейс блогу: усі 7 ресурсних маршрутів (додано edit та update у ЛР № 7).
-// Параметр {post} → Implicit Route Model Binding (Post $post у методах контролера).
+// Автентифікація на сесіях: форми для гостей
+Route::middleware('guest')->group(function (): void {
+    Route::get('/login', [WebAuthController::class, 'showLoginForm'])->name('login');
+    Route::post('/login', [WebAuthController::class, 'login']);
+    Route::get('/register', [WebAuthController::class, 'showRegisterForm'])->name('register');
+    Route::post('/register', [WebAuthController::class, 'register']);
+});
+
+Route::post('/logout', [WebAuthController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
+
+// Захищені маршрути зміни даних (гостей перенаправить на /login).
+// Реєструються ПЕРШИМИ, щоб /blog/create не потрапляв під /blog/{post}.
+Route::middleware('auth')->group(function (): void {
+    Route::resource('blog', PostController::class)
+        ->parameters(['blog' => 'post'])
+        ->except(['index', 'show']);
+});
+
+// Публічні маршрути перегляду. Параметр {post} → Route Model Binding.
 Route::resource('blog', PostController::class)
-    ->parameters(['blog' => 'post']);
+    ->parameters(['blog' => 'post'])
+    ->only(['index', 'show']);

@@ -22,11 +22,13 @@
         </p>
 
         {{-- Браузерна форма підтримує лише GET/POST, тому DELETE емулюється через @method --}}
-        <form method="POST" action="{{ route('blog.destroy', $post) }}"
-              onsubmit="return confirm('Видалити допис?')">
-            @csrf
-            @method('DELETE')
-            <button type="submit">Видалити</button>
-        </form>
+        @can('delete', $post)
+            <form method="POST" action="{{ route('blog.destroy', $post) }}"
+                  onsubmit="return confirm('Видалити допис?')">
+                @csrf
+                @method('DELETE')
+                <button type="submit">Видалити</button>
+            </form>
+        @endcan
     </article>
 @endsection
