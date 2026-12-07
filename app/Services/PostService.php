@@ -61,6 +61,7 @@ class PostService
 
         $post = DB::transaction(function () use ($data, $publishedAt): Post {
             $post = Post::create([
+                'user_id' => $data['user_id'] ?? null,
                 'category_id' => $data['category_id'],
                 'title' => $data['title'],
                 'slug' => $this->uniqueSlug($data['title']),

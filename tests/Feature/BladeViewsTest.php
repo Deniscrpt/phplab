@@ -7,12 +7,26 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Post;
 use App\Models\Tag;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class BladeViewsTest extends TestCase
 {
     use RefreshDatabase;
+
+    /**
+     * Створює автора, входить під ним і повертає його опублікований допис.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function ownPost(array $attributes = []): Post
+    {
+        $owner = User::factory()->create();
+        $this->actingAs($owner);
+
+        return Post::factory()->published()->create(['user_id' => $owner->id, ...$attributes]);
+    }
 
     public function test_home_page_is_available(): void
     {
@@ -25,7 +39,7 @@ class BladeViewsTest extends TestCase
     {
         $category = Category::factory()->create(['name' => 'Технології']);
         $tag = Tag::factory()->create(['name' => 'Laravel']);
-        $post = Post::factory()->published()->create([
+        $post = $this->ownPost([
             'category_id' => $category->id,
             'title' => 'Допис для таблиці',
         ]);
@@ -44,7 +58,7 @@ class BladeViewsTest extends TestCase
     {
         $category = Category::factory()->create(['name' => 'Подорожі']);
         $tag = Tag::factory()->create(['name' => 'Гори']);
-        $post = Post::factory()->published()->create([
+        $post = $this->ownPost([
             'category_id' => $category->id,
             'title' => 'Допис для редагування',
         ]);
@@ -61,7 +75,7 @@ class BladeViewsTest extends TestCase
 
     public function test_update_changes_post_and_syncs_tags(): void
     {
-        $post = Post::factory()->published()->create();
+        $post = $this->ownPost();
         $oldTag = Tag::factory()->create();
         $newTag = Tag::factory()->create();
         $post->tags()->attach($oldTag->id);
@@ -82,7 +96,7 @@ class BladeViewsTest extends TestCase
 
     public function test_update_without_checked_tags_clears_pivot(): void
     {
-        $post = Post::factory()->published()->create();
+        $post = $this->ownPost();
         $post->tags()->attach(Tag::factory()->create()->id);
 
         $this->put("/blog/{$post->id}", [
@@ -97,7 +111,7 @@ class BladeViewsTest extends TestCase
 
     public function test_update_with_empty_date_makes_draft(): void
     {
-        $post = Post::factory()->published()->create();
+        $post = $this->ownPost();
 
         $this->put("/blog/{$post->id}", [
             'title' => 'Знову чернетка',
@@ -111,7 +125,7 @@ class BladeViewsTest extends TestCase
 
     public function test_update_validation_errors_are_flashed(): void
     {
-        $post = Post::factory()->published()->create();
+        $post = $this->ownPost();
 
         $this->put("/blog/{$post->id}", ['title' => '', 'body' => 'коротко'])
             ->assertSessionHasErrors(['title', 'body']);
@@ -119,6 +133,8 @@ class BladeViewsTest extends TestCase
 
     public function test_validation_errors_are_rendered_in_form(): void
     {
+        $this->actingAs(User::factory()->create());
+
         $this->followingRedirects()
             ->from('/blog/create')
             ->post('/blog', ['title' => 'ab'])
@@ -128,6 +144,8 @@ class BladeViewsTest extends TestCase
 
     public function test_old_input_is_kept_after_validation_error(): void
     {
+        $this->actingAs(User::factory()->create());
+
         $this->followingRedirects()
             ->from('/blog/create')
             ->post('/blog', ['title' => 'Збережений заголовок', 'body' => 'коротко'])
@@ -136,7 +154,7 @@ class BladeViewsTest extends TestCase
 
     public function test_flash_message_is_shown_after_delete(): void
     {
-        $post = Post::factory()->published()->create();
+        $post = $this->ownPost();
 
         $this->followingRedirects()
             ->delete("/blog/{$post->id}")

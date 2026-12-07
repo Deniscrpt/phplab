@@ -7,14 +7,26 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Post;
 use App\Models\Tag;
+use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class PostDatabaseTest extends TestCase
 {
     use RefreshDatabase;
+
+    /**
+     * Автентифікація API через Sanctum (за замовчуванням — новий користувач).
+     */
+    private function actingAsApiUser(?User $user = null): static
+    {
+        Sanctum::actingAs($user ?? User::factory()->create());
+
+        return $this;
+    }
 
     public function test_can_fetch_posts_with_relations(): void
     {
@@ -48,7 +60,7 @@ class PostDatabaseTest extends TestCase
             'tags' => $tags->pluck('id')->toArray(),
         ];
 
-        $response = $this->withHeaders(['X-Author-Role' => 'author'])
+        $response = $this->actingAsApiUser()
             ->postJson('/api/v1/posts', $payload);
 
         $response->assertStatus(201)
@@ -75,7 +87,7 @@ class PostDatabaseTest extends TestCase
     {
         $category = Category::factory()->create();
 
-        $this->withHeaders(['X-Author-Role' => 'admin'])
+        $this->actingAsApiUser()
             ->postJson('/api/v1/posts', [
                 'title' => 'Чернетка допису',
                 'body' => 'Текст чернетки достатньої довжини.',
@@ -87,7 +99,7 @@ class PostDatabaseTest extends TestCase
 
     public function test_store_rejects_unknown_category_and_tag(): void
     {
-        $this->withHeaders(['X-Author-Role' => 'author'])
+        $this->actingAsApiUser()
             ->postJson('/api/v1/posts', [
                 'title' => 'Допис без рубрики',
                 'body' => 'Текст допису достатньої довжини.',
@@ -107,8 +119,8 @@ class PostDatabaseTest extends TestCase
             'category_id' => $category->id,
         ];
 
-        $first = $this->withHeaders(['X-Author-Role' => 'author'])->postJson('/api/v1/posts', $payload);
-        $second = $this->withHeaders(['X-Author-Role' => 'author'])->postJson('/api/v1/posts', $payload);
+        $first = $this->actingAsApiUser()->postJson('/api/v1/posts', $payload);
+        $second = $this->actingAsApiUser()->postJson('/api/v1/posts', $payload);
 
         $first->assertStatus(201);
         $second->assertStatus(201);
@@ -117,11 +129,12 @@ class PostDatabaseTest extends TestCase
 
     public function test_update_syncs_tags_in_pivot_table(): void
     {
-        $post = Post::factory()->create();
+        $owner = User::factory()->create();
+        $post = Post::factory()->create(['user_id' => $owner->id]);
         [$tagA, $tagB, $tagC] = Tag::factory()->count(3)->create()->all();
         $post->tags()->attach([$tagA->id, $tagB->id]);
 
-        $this->withHeaders(['X-Author-Role' => 'author'])
+        $this->actingAsApiUser($owner)
             ->putJson("/api/v1/posts/{$post->id}", ['tags' => [$tagB->id, $tagC->id]])
             ->assertStatus(200);
 
@@ -132,11 +145,12 @@ class PostDatabaseTest extends TestCase
 
     public function test_delete_post_removes_pivot_rows_cascade(): void
     {
-        $post = Post::factory()->create();
+        $owner = User::factory()->create();
+        $post = Post::factory()->create(['user_id' => $owner->id]);
         $tag = Tag::factory()->create();
         $post->tags()->attach($tag->id);
 
-        $this->withHeaders(['X-Author-Role' => 'admin'])
+        $this->actingAsApiUser($owner)
             ->deleteJson("/api/v1/posts/{$post->id}")
             ->assertStatus(200);
 

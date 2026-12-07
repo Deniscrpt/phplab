@@ -6,7 +6,7 @@ namespace Tests\Unit;
 
 use App\Core\EntityFactory;
 use App\Models\Product;
-use App\Models\User;
+use App\Models\UserEntity;
 use App\Tasks\CompanyDirector;
 use App\Tasks\Store;
 use App\Tasks\Triangle;
@@ -56,7 +56,7 @@ class OopTasksTest extends TestCase
     {
         $user = EntityFactory::createEntity('user', ['id' => 1, 'name' => 'Денис', 'email' => 'd@example.com']);
 
-        $this->assertInstanceOf(User::class, $user);
+        $this->assertInstanceOf(UserEntity::class, $user);
 
         $this->expectException(InvalidArgumentException::class);
         EntityFactory::createEntity('unknown', []);

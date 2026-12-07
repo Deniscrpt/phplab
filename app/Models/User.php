@@ -4,35 +4,47 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Interfaces\ExportableInterface;
-use App\Traits\JsonExportTrait;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 
 /**
- * Користувач блогу (роль: reader, author або admin).
+ * Автентифікований користувач блогу (Eloquent + Sanctum).
+ * ООП-сутність із ЛР № 4 тепер називається UserEntity.
  */
-class User extends AbstractEntity implements ExportableInterface
+class User extends Authenticatable
 {
-    use JsonExportTrait;
+    use HasApiTokens, HasFactory, Notifiable;
 
-    public function __construct(
-        int $id,
-        string $createdAt,
-        protected string $name,
-        protected string $email,
-        protected string $role = 'reader',
-    ) {
-        parent::__construct($id, $createdAt);
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+    ];
+
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+        ];
     }
 
-    public function getDetails(): string
+    /**
+     * Дописи, автором яких є користувач.
+     */
+    public function posts(): HasMany
     {
-        return sprintf(
-            'Користувач #%d %s <%s>, роль: %s, зареєстровано: %s',
-            $this->id,
-            $this->name,
-            $this->email,
-            $this->role,
-            $this->createdAt
-        );
+        return $this->hasMany(Post::class);
     }
 }

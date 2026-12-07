@@ -6,7 +6,7 @@ namespace App\Core;
 
 use App\Models\AbstractEntity;
 use App\Models\Product;
-use App\Models\User;
+use App\Models\UserEntity;
 use InvalidArgumentException;
 
 /**
@@ -28,7 +28,7 @@ class EntityFactory
                 (string) $data['name'],
                 (float) $data['price'],
             ),
-            'user' => new User(
+            'user' => new UserEntity(
                 (int) $data['id'],
                 $createdAt,
                 (string) $data['name'],

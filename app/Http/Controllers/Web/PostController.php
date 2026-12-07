@@ -38,7 +38,10 @@ class PostController extends Controller
 
     public function store(StorePostRequest $request): RedirectResponse
     {
-        $post = $this->posts->create($request->validated());
+        $data = $request->validated();
+        $data['user_id'] = $request->user()->id;
+
+        $post = $this->posts->create($data);
 
         return redirect()
             ->route('blog.show', $post)
@@ -54,6 +57,8 @@ class PostController extends Controller
 
     public function edit(Post $post): View
     {
+        $this->authorize('update', $post);
+
         return view('posts.edit', [
             // Прив'язані теги потрібні для відмітки чекбоксів (lazy loading заборонено)
             'post' => $post->load('tags:id,name'),
@@ -64,6 +69,8 @@ class PostController extends Controller
 
     public function update(UpdatePostRequest $request, Post $post): RedirectResponse
     {
+        $this->authorize('update', $post);
+
         $data = $request->validated();
         // Якщо жоден чекбокс не відмічено, поле tags не надсилається — це означає «без тегів»
         $data['tags'] ??= [];
@@ -77,6 +84,8 @@ class PostController extends Controller
 
     public function destroy(Post $post): RedirectResponse
     {
+        $this->authorize('delete', $post);
+
         $this->posts->delete($post);
 
         return redirect()

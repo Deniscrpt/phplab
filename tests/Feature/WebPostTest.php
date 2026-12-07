@@ -7,7 +7,9 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Post;
 use App\Models\Tag;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class WebPostTest extends TestCase
@@ -37,7 +39,8 @@ class WebPostTest extends TestCase
     {
         Category::factory()->create(['name' => 'Новини']);
 
-        $this->get('/blog/create')
+        $this->actingAs(User::factory()->create())
+            ->get('/blog/create')
             ->assertOk()
             ->assertSee('_token', false)
             ->assertSee('Новини');
@@ -47,8 +50,9 @@ class WebPostTest extends TestCase
     {
         $category = Category::factory()->create();
         $tag = Tag::factory()->create();
+        $user = User::factory()->create();
 
-        $this->post('/blog', [
+        $this->actingAs($user)->post('/blog', [
             'title' => 'Допис із веб-форми',
             'body' => 'Текст допису достатньої довжини.',
             'category_id' => $category->id,
@@ -56,21 +60,24 @@ class WebPostTest extends TestCase
             'tags' => [$tag->id],
         ])->assertRedirect();
 
-        $this->assertDatabaseHas('posts', ['title' => 'Допис із веб-форми', 'status' => 'published']);
+        $this->assertDatabaseHas('posts', ['title' => 'Допис із веб-форми', 'status' => 'published', 'user_id' => $user->id]);
         $this->assertDatabaseCount('post_tag', 1);
     }
 
     public function test_store_validation_errors_are_flashed_to_session(): void
     {
-        $this->post('/blog', [])->assertSessionHasErrors(['title', 'body', 'category_id']);
+        $this->actingAs(User::factory()->create())
+            ->post('/blog', [])
+            ->assertSessionHasErrors(['title', 'body', 'category_id']);
     }
 
     public function test_destroy_removes_post_and_pivot_rows(): void
     {
-        $post = Post::factory()->create();
+        $owner = User::factory()->create();
+        $post = Post::factory()->create(['user_id' => $owner->id]);
         $post->tags()->attach(Tag::factory()->create());
 
-        $this->delete('/blog/'.$post->id)->assertRedirect('/blog');
+        $this->actingAs($owner)->delete('/blog/'.$post->id)->assertRedirect('/blog');
 
         $this->assertDatabaseMissing('posts', ['id' => $post->id]);
         $this->assertDatabaseCount('post_tag', 0);
@@ -87,9 +94,12 @@ class WebPostTest extends TestCase
             'tags' => [$tag->id],
         ];
 
-        $this->post('/blog', ['title' => 'Через веб', ...$payload])->assertRedirect();
-        $this->withHeaders(['X-Author-Role' => 'author'])
-            ->postJson('/api/v1/posts', ['title' => 'Через API', ...$payload])
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post('/blog', ['title' => 'Через веб', ...$payload])->assertRedirect();
+
+        Sanctum::actingAs($user);
+        $this->postJson('/api/v1/posts', ['title' => 'Через API', ...$payload])
             ->assertCreated();
 
         $web = Post::where('title', 'Через веб')->firstOrFail();

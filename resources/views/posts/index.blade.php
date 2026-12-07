@@ -5,7 +5,9 @@
 @section('content')
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h1>Стрічка дописів</h1>
-        <a href="{{ route('blog.create') }}" class="btn btn-primary">Додати новий допис</a>
+        @auth
+            <a href="{{ route('blog.create') }}" class="btn btn-primary">Додати новий допис</a>
+        @endauth
     </div>
 
     <table class="table table-bordered table-striped align-middle bg-white">
@@ -35,15 +37,20 @@
                 <td>{{ $post->published_at?->format('d.m.Y H:i') ?? '—' }}</td>
                 <td class="text-nowrap">
                     <a href="{{ route('blog.show', $post) }}" class="btn btn-sm btn-info">Перегляд</a>
-                    <a href="{{ route('blog.edit', $post) }}" class="btn btn-sm btn-warning">Редаг.</a>
 
-                    <!-- Видалення: POST + Method Spoofing -->
-                    <form action="{{ route('blog.destroy', $post) }}" method="POST" class="d-inline"
-                          onsubmit="return confirm('Дійсно видалити?');">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="btn btn-sm btn-danger">Видалити</button>
-                    </form>
+                    @can('update', $post)
+                        <a href="{{ route('blog.edit', $post) }}" class="btn btn-sm btn-warning">Редаг.</a>
+                    @endcan
+
+                    @can('delete', $post)
+                        <!-- Видалення: POST + Method Spoofing -->
+                        <form action="{{ route('blog.destroy', $post) }}" method="POST" class="d-inline"
+                              onsubmit="return confirm('Дійсно видалити?');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-sm btn-danger">Видалити</button>
+                        </form>
+                    @endcan
                 </td>
             </tr>
         @empty
