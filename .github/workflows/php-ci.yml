@@ -37,4 +37,6 @@ jobs:
         run: php artisan route:cache && php artisan route:clear
 
       - name: Run Application Tests
+        env:
+          SENTRY_LARAVEL_DSN: ""
         run: php artisan test

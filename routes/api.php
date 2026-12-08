@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\PostController;
 use App\Http\Controllers\Api\V1\PostStatsController;
 use App\Http\Controllers\Api\V1\TagController;
+use App\Http\Controllers\SentryTestController;
 use Illuminate\Support\Facades\Route;
 
 // Префікс /api додає Laravel (bootstrap/app.php), префікс версії — тут: /api/v1/...
@@ -23,25 +24,20 @@ Route::prefix('v1')
         Route::get('posts/stats', [PostStatsController::class, 'summary'])->name('posts.stats');
 
         // Читання дописів — публічне
-        Route::apiResource('posts', PostController::class)
-            ->only(['index', 'show'])
-            ->parameters(['posts' => 'id']);
+        Route::apiResource('posts', PostController::class)->only(['index', 'show']);
 
         // Зміна даних — лише з Bearer-токеном Sanctum; права власника перевіряє PostPolicy
         Route::middleware('auth:sanctum')->group(function (): void {
             Route::post('logout', [AuthController::class, 'logout'])->name('logout');
 
-            Route::apiResource('posts', PostController::class)
-                ->only(['store', 'update', 'destroy'])
-                ->parameters(['posts' => 'id']);
+            Route::apiResource('posts', PostController::class)->only(['store', 'update', 'destroy']);
+
+            // Діагностика Sentry (лише local): виняток від імені користувача з токеном
+            Route::get('debug/sentry', SentryTestController::class)->name('debug.sentry');
         });
 
         // Довідники — лише читання
-        Route::apiResource('categories', CategoryController::class)
-            ->only(['index', 'show'])
-            ->parameters(['categories' => 'id']);
+        Route::apiResource('categories', CategoryController::class)->only(['index', 'show']);
 
-        Route::apiResource('tags', TagController::class)
-            ->only(['index', 'show'])
-            ->parameters(['tags' => 'id']);
+        Route::apiResource('tags', TagController::class)->only(['index', 'show']);
     });

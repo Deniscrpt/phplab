@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Jobs\SendPostCreatedNotificationJob;
 use App\Models\Category;
 use App\Models\Post;
 use App\Models\Tag;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 /**
  * Сервісний шар допису: уся бізнес-логіка живе тут і не залежить від HTTP.
@@ -45,9 +47,13 @@ class PostService
             ->paginate($perPage);
     }
 
-    public function find(int $id): ?Post
+    /**
+     * Дозавантаження зв'язків для Route Model Binding
+     * (заборонено ліниве завантаження, тому зв'язки підтягуються явно).
+     */
+    public function withRelations(Post $post): Post
     {
-        return Post::with(['category:id,name', 'tags:id,name'])->find($id);
+        return $post->load(['category:id,name', 'tags:id,name']);
     }
 
     /**
@@ -79,7 +85,10 @@ class PostService
             return $post;
         });
 
-        return $post->load(['category:id,name', 'tags:id,name']);
+        // Постановка завдання у чергу — лише після успішної фіксації транзакції
+        SendPostCreatedNotificationJob::dispatch($post);
+
+        return $this->withRelations($post);
     }
 
     /**
@@ -107,7 +116,7 @@ class PostService
             }
         });
 
-        return $post->load(['category:id,name', 'tags:id,name']);
+        return $this->withRelations($post);
     }
 
     /**
@@ -121,6 +130,43 @@ class PostService
             $post->tags()->detach();
             $post->delete();
         });
+    }
+
+    /**
+     * Статистика блогу одним агрегатним запитом.
+     *
+     * @return array{total_posts: int, published: int, drafts: int, total_views: int}
+     */
+    public function statistics(): array
+    {
+        $row = Post::query()->selectRaw(
+            "COUNT(*) AS total,
+             COALESCE(SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END), 0) AS published,
+             COALESCE(SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END), 0) AS drafts,
+             COALESCE(SUM(views_count), 0) AS views"
+        )->first();
+
+        return [
+            'total_posts' => (int) $row->total,
+            'published' => (int) $row->published,
+            'drafts' => (int) $row->drafts,
+            'total_views' => (int) $row->views,
+        ];
+    }
+
+    /**
+     * Чиста бізнес-метрика (без БД та HTTP): орієнтовний час читання допису.
+     * Тому її можна перевірити швидким Unit-тестом.
+     */
+    public function estimateReadingMinutes(string $body, int $wordsPerMinute = 200): int
+    {
+        if ($wordsPerMinute < 1) {
+            throw new InvalidArgumentException('Швидкість читання має бути додатним числом слів за хвилину.');
+        }
+
+        $words = preg_split('/\s+/u', trim($body), -1, PREG_SPLIT_NO_EMPTY);
+
+        return (int) ceil(count($words) / $wordsPerMinute);
     }
 
     /**

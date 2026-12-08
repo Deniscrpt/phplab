@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StorePostRequest;
-use App\Http\Requests\UpdatePostRequest;
+use App\Http\Requests\Post\StorePostRequest;
+use App\Http\Requests\Post\UpdatePostRequest;
 use App\Models\Post;
 use App\Services\PostService;
 use Illuminate\Contracts\View\View;
@@ -51,7 +51,7 @@ class PostController extends Controller
     public function show(Post $post): View
     {
         return view('posts.show', [
-            'post' => $post->load(['category:id,name', 'tags:id,name']),
+            'post' => $this->posts->withRelations($post),
         ]);
     }
 
@@ -61,7 +61,7 @@ class PostController extends Controller
 
         return view('posts.edit', [
             // Прив'язані теги потрібні для відмітки чекбоксів (lazy loading заборонено)
-            'post' => $post->load('tags:id,name'),
+            'post' => $this->posts->withRelations($post),
             'categories' => $this->posts->categories(),
             'tags' => $this->posts->tags(),
         ]);
