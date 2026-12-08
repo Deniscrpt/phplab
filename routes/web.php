@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-use App\Http\Controllers\SystemController;
+use App\Http\Controllers\AboutController;
+use App\Http\Controllers\HealthCheckController;
+use App\Http\Controllers\SentryTestController;
 use App\Http\Controllers\Web\PostController;
 use App\Http\Controllers\WebAuthController;
 use Illuminate\Support\Facades\Route;
@@ -11,8 +13,8 @@ use Illuminate\Support\Facades\Route;
 Route::view('/', 'home')->name('home');
 
 // Службові маршрути (методи контролера замість анонімних функцій)
-Route::get('/health', [SystemController::class, 'health'])->name('health');
-Route::get('/about', [SystemController::class, 'about'])->name('about');
+Route::get('/health', HealthCheckController::class)->name('health');
+Route::get('/about', AboutController::class)->name('about');
 
 // Автентифікація на сесіях: форми для гостей
 Route::middleware('guest')->group(function (): void {
@@ -29,6 +31,9 @@ Route::post('/logout', [WebAuthController::class, 'logout'])
 // Захищені маршрути зміни даних (гостей перенаправить на /login).
 // Реєструються ПЕРШИМИ, щоб /blog/create не потрапляв під /blog/{post}.
 Route::middleware('auth')->group(function (): void {
+    // Діагностика Sentry: виняток від імені авторизованого користувача
+    Route::get('/debug-sentry', SentryTestController::class)->name('debug.sentry');
+
     Route::resource('blog', PostController::class)
         ->parameters(['blog' => 'post'])
         ->except(['index', 'show']);

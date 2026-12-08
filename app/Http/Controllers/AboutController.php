@@ -6,21 +6,13 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 
-class SystemController extends Controller
+class AboutController extends Controller
 {
-    public function health(): JsonResponse
-    {
-        return response()->json([
-            'status' => 'OK',
-            'timestamp' => now(),
-        ]);
-    }
-
-    public function about(): JsonResponse
+    public function __invoke(): JsonResponse
     {
         return response()->json([
             'project' => 'Інтернет-блог',
-            'laboratory' => 6,
+            'laboratory' => 9,
             'author' => 'Гошовський Д. М., КН-41',
         ]);
     }

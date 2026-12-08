@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StorePostRequest;
-use App\Http\Requests\UpdatePostRequest;
+use App\Http\Requests\Post\StorePostRequest;
+use App\Http\Requests\Post\UpdatePostRequest;
 use App\Http\Resources\PostResource;
 use App\Models\Post;
 use App\Services\PostService;
@@ -93,32 +93,29 @@ class PostController extends Controller
     }
 
     #[OA\Get(
-        path: '/posts/{id}',
+        path: '/posts/{post}',
         summary: 'Отримати допис за ідентифікатором',
         tags: ['Posts'],
-        parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))],
+        parameters: [new OA\Parameter(name: 'post', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))],
         responses: [
             new OA\Response(response: 200, description: 'Допис знайдено'),
             new OA\Response(response: 404, description: 'Допис не знайдено'),
         ]
     )]
-    public function show(string $id): JsonResponse
+    public function show(Post $post): JsonResponse
     {
-        $post = $this->posts->find((int) $id);
-
-        if ($post === null) {
-            return $this->notFound();
-        }
-
-        return response()->json(['status' => 'success', 'data' => new PostResource($post)], 200);
+        return response()->json([
+            'status' => 'success',
+            'data' => new PostResource($this->posts->withRelations($post)),
+        ], 200);
     }
 
     #[OA\Put(
-        path: '/posts/{id}',
+        path: '/posts/{post}',
         summary: 'Оновити власний допис',
         security: [['bearerAuth' => []]],
         tags: ['Posts'],
-        parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))],
+        parameters: [new OA\Parameter(name: 'post', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))],
         requestBody: new OA\RequestBody(
             required: true,
             content: new OA\JsonContent(
@@ -138,14 +135,8 @@ class PostController extends Controller
             new OA\Response(response: 422, description: 'Помилка валідації'),
         ]
     )]
-    public function update(UpdatePostRequest $request, string $id): JsonResponse
+    public function update(UpdatePostRequest $request, Post $post): JsonResponse
     {
-        $post = $this->posts->find((int) $id);
-
-        if ($post === null) {
-            return $this->notFound();
-        }
-
         $this->authorize('update', $post);
 
         $post = $this->posts->update($post, $request->validated());
@@ -154,11 +145,11 @@ class PostController extends Controller
     }
 
     #[OA\Delete(
-        path: '/posts/{id}',
+        path: '/posts/{post}',
         summary: 'Видалити власний допис',
         security: [['bearerAuth' => []]],
         tags: ['Posts'],
-        parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))],
+        parameters: [new OA\Parameter(name: 'post', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))],
         responses: [
             new OA\Response(response: 200, description: 'Допис видалено'),
             new OA\Response(response: 401, description: 'Неавторизований доступ'),
@@ -166,26 +157,12 @@ class PostController extends Controller
             new OA\Response(response: 404, description: 'Допис не знайдено'),
         ]
     )]
-    public function destroy(string $id): JsonResponse
+    public function destroy(Post $post): JsonResponse
     {
-        $post = $this->posts->find((int) $id);
-
-        if ($post === null) {
-            return $this->notFound();
-        }
-
         $this->authorize('delete', $post);
 
         $this->posts->delete($post);
 
         return response()->json(['status' => 'deleted'], 200);
-    }
-
-    private function notFound(): JsonResponse
-    {
-        return response()->json([
-            'status' => 'error',
-            'message' => 'Допис із зазначеним ідентифікатором не знайдено.',
-        ], 404);
     }
 }
